@@ -48,7 +48,8 @@ description: >-
      ```
 
 5. **릴리즈 결과 확인 안내**
-   - 태그가 푸시되면 GitHub Actions에서 다음 두 작업이 자동 실행됩니다:
-     - `Release` 워크플로우: 멀티 플랫폼 바이너리(`linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`, `windows/amd64`) + `SHA256SUMS.txt` 빌드 및 `CHANGELOG.md` 내용과 소스코드 비교 링크가 포함된 GitHub Release 생성
-     - `CI` 워크플로우: `ghcr.io/badugisoft/iptime-fw-checker:X.Y.Z` 및 `:latest` 컨테이너 이미지 빌드·푸시
+   - 태그가 푸시되면 GitHub Actions의 `Release` 워크플로우가 실행되어 다음 작업을 자동으로 처리합니다:
+     - 테스트 검증 및 멀티 플랫폼 바이너리(`linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`, `windows/amd64`) + `SHA256SUMS.txt` 빌드
+     - `CHANGELOG.md` 내용과 소스코드 비교 링크가 포함된 GitHub Release 생성
+     - `ghcr.io/badugisoft/iptime-fw-checker:X.Y.Z` 및 `:latest` 멀티아키텍처 컨테이너 이미지 빌드·푸시
    - 사용자에게 GitHub Actions / Releases 페이지 링크를 안내합니다.

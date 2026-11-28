@@ -75,8 +75,7 @@ iptime-fw-checker/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/          # 버그 제보 및 공유기 지원 요청 템플릿
 │   └── workflows/
-│       ├── ci.yml               # Go 검증/테스트 및 GHCR 컨테이너 자동 빌드·푸시
-│       └── release.yml          # v* 태그 기반 GitHub Release 및 바이너리 자동 빌드
+│       └── release.yml          # v* 태그 기반 GitHub Release, 바이너리 및 GHCR 컨테이너 빌드
 ├── cmd/server/main.go           # 서버 진입점 및 graceful shutdown
 ├── internal/
 │   ├── cache/                   # 로컬 JSON 파일 캐시 (Store)

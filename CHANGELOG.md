@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### Changed
+- `ci.yml`을 제거하고 `v*` 태그 릴리즈 시 `.github/workflows/release.yml`에서 바이너리·GitHub Release·`ghcr.io` 컨테이너 이미지를 일괄 빌드·배포하도록 통합
+
 ## [v0.1.0] - 2026-11-28
 
 ### Added
