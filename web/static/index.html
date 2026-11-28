@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ipTIME Firmware Checker</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+    .container {
+      width: 100%;
+      max-width: 720px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+    }
+    .label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .value {
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .badge.ok { background: rgba(34, 197, 94, 0.15); color: var(--ok); }
+    .badge.warn { background: rgba(245, 158, 11, 0.15); color: var(--warn); }
+    .badge.err { background: rgba(239, 68, 68, 0.15); color: var(--err); }
+    ul {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      line-height: 1.65;
+    }
+    .notes-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .section-heading {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .version-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn:hover {
+      background: rgba(56, 189, 248, 0.1);
+      color: var(--text);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .summary-stat-box {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .summary-stat-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .summary-stat-val {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .summary-toolbar {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .summary-toolbar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .ver-pill {
+      display: inline-block;
+      padding: 1px 6px;
+      margin-right: 6px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: rgba(148, 163, 184, 0.16);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      vertical-align: 1px;
+    }
+    .release-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 16px;
+    }
+    .release-section:first-child {
+      margin-top: 0;
+    }
+    .release-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .release-version {
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 1.05rem;
+    }
+    .release-date {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-left: 8px;
+      font-weight: 400;
+    }
+    .release-link {
+      font-size: 0.82rem;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+    .release-link:hover {
+      border-color: var(--accent);
+    }
+    .category-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .category-card {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(51, 65, 85, 0.9);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .category-card-header {
+      padding: 10px 14px;
+      background: rgba(56, 189, 248, 0.08);
+      border-bottom: 1px solid rgba(51, 65, 85, 0.85);
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .category-card-header::before {
+      content: "";
+      display: inline-block;
+      width: 4px;
+      height: 14px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+    .category-card-body {
+      padding: 10px 14px 12px;
+    }
+    .category-card-body ul {
+      margin: 0;
+      padding-left: 18px;
+      line-height: 1.65;
+    }
+    .vuln-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .vuln-link {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: rgba(56, 189, 248, 0.2);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #e0f2fe;
+      text-decoration: none;
+    }
+    .vuln-link:hover {
+      background: rgba(56, 189, 248, 0.34);
+      border-color: #7dd3fc;
+      color: #ffffff;
+    }
+    .note-sub {
+      color: var(--muted);
+      font-size: 0.88rem;
+      list-style: none;
+      margin-left: -10px;
+    }
+    .note-item {
+      margin-bottom: 5px;
+    }
+    .note-item.level-2 {
+      margin-left: 20px;
+      list-style-type: circle;
+      color: #cbd5e1;
+    }
+    .note-item.level-3 {
+      margin-left: 40px;
+      list-style-type: square;
+      color: #cbd5e1;
+    }
+    .note-paragraph {
+      margin: 4px 0 8px;
+      line-height: 1.65;
+      color: var(--text);
+      white-space: pre-line;
+    }
+    .note-subheading {
+      margin: 10px 0 4px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+    }
+    .note-item.is-unrelated {
+      color: var(--muted);
+      opacity: 0.45;
+    }
+    .tag-pill {
+      display: inline-block;
+      padding: 1px 7px;
+      margin-right: 6px;
+      border-radius: 5px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      vertical-align: 1px;
+    }
+    .note-item.is-unrelated .tag-pill {
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--muted);
+      border-color: rgba(148, 163, 184, 0.25);
+    }
+    .model-hit {
+      color: var(--ok);
+      font-weight: 700;
+    }
+    .meta {
+      margin-top: 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>ipTIME Firmware Checker</h1>
+      <div class="actions">
+        <button id="checkBtn" onclick="checkFirmware(false)">지금 확인</button>
+        <button id="forceBtn" class="secondary" onclick="checkFirmware(true)">강제 새로고침</button>
+      </div>
+    </header>
+
+    <div id="statusCard" class="card">
+      <div class="label">상태</div>
+      <div id="statusText">버튼을 눌러 공유기 펌웨어 버전을 확인하세요.</div>
+    </div>
+
+    <div id="resultCard" class="card" style="display: none;">
+      <div class="grid">
+        <div>
+          <div class="label">공유기 모델</div>
+          <div id="modelVal" class="value">-</div>
+        </div>
+        <div>
+          <div class="label">현재 버전</div>
+          <div id="currentVal" class="value">-</div>
+        </div>
+        <div>
+          <div class="label">최신 버전</div>
+          <div id="latestVal" class="value">-</div>
+        </div>
+      </div>
+
+      <div style="margin-top: 20px;">
+        <span id="updateBadge" class="badge">-</span>
+      </div>
+
+      <div id="metaInfo" class="meta"></div>
+    </div>
+
+    <div id="notesSection" style="display: none; margin-top: 24px;">
+      <div class="notes-header">
+        <div class="section-heading">업데이트 내역 (버전별 누적)</div>
+      </div>
+      <div id="versionTabs" class="version-tabs"></div>
+      <div id="notesContainer"></div>
+    </div>
+  </div>
+
+  <script>
+    async function loadCachedOnStart() {
+      try {
+        const res = await fetch('/api/cache');
+        const data = await res.json();
+        if (data.cached) {
+          renderResult({ ...data.cached, from_cache: true });
+          document.getElementById('statusText').textContent = '마지막 캐시 결과를 표시하고 있습니다.';
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function checkFirmware(force) {
+      const checkBtn = document.getElementById('checkBtn');
+      const forceBtn = document.getElementById('forceBtn');
+      const statusText = document.getElementById('statusText');
+
+      checkBtn.disabled = true;
+      forceBtn.disabled = true;
+      statusText.textContent = '공유기 및 공식 사이트를 확인하는 중입니다...';
+
+      try {
+        const res = await fetch(`/api/check?force=${force}`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) {
+          statusText.innerHTML = `<span class="badge err">오류 (${res.status})</span> ${data.detail || '요청 실패'}`;
+          return;
+        }
+        renderResult(data);
+        statusText.textContent = data.from_cache
+          ? '캐시된 최신 버전 정보를 불러왔습니다.'
+          : '최신 펌웨어 확인을 완료했습니다.';
+      } catch (err) {
+        statusText.innerHTML = `<span class="badge err">네트워크 오류</span> ${err.message}`;
+      } finally {
+        checkBtn.disabled = false;
+        forceBtn.disabled = false;
+      }
+    }
+
+    let lastRenderedData = null;
+    let selectedVersionTab = 'all';
+    let includeUnrelatedInSummary = false;
+
+    function renderResult(data) {
+      lastRenderedData = data;
+      selectedVersionTab = 'all';
+
+      document.getElementById('resultCard').style.display = 'block';
+      document.getElementById('notesSection').style.display = 'block';
+      document.getElementById('modelVal').textContent = data.model || '-';
+      document.getElementById('currentVal').textContent = data.current_version || '-';
+      document.getElementById('latestVal').textContent = data.latest_version || '-';
+
+      const badge = document.getElementById('updateBadge');
+      if (data.has_update) {
+        badge.className = 'badge warn';
+        badge.textContent = '새 버전 있음';
+      } else {
+        badge.className = 'badge ok';
+        badge.textContent = '최신 버전 사용 중';
+      }
+
+      renderVersionTabs(data);
+      renderNotesSections(data);
+
+      const sourceLink = data.source_url
+        ? `<a href="${data.source_url}" target="_blank" rel="noopener">공식 안내 페이지</a>`
+        : '';
+      document.getElementById('metaInfo').innerHTML =
+        `확인 시각: ${data.checked_at || '-'} ${sourceLink ? '· ' + sourceLink : ''}`;
+    }
+
+    function renderVersionTabs(data) {
+      const tabsEl = document.getElementById('versionTabs');
+      tabsEl.innerHTML = '';
+      const releases = data.releases || [];
+      if (releases.length === 0) {
+        tabsEl.style.display = 'none';
+        return;
+      }
+      tabsEl.style.display = 'flex';
+
+      const makeTab = (label, value) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tab-btn' + (selectedVersionTab === value ? ' active' : '');
+        btn.textContent = label;
+        btn.onclick = () => {
+          selectedVersionTab = value;
+          renderVersionTabs(lastRenderedData);
+          renderNotesSections(lastRenderedData);
+        };
+        return btn;
+      };
+
+      tabsEl.appendChild(makeTab('요약 모아보기', 'summary'));
+      tabsEl.appendChild(makeTab(`전체 (${releases.length})`, 'all'));
+      releases.forEach((rel) => {
+        tabsEl.appendChild(makeTab(`v${rel.version}`, rel.version));
+      });
+    }
+
+    function renderNotesSections(data) {
+      const notesContainer = document.getElementById('notesContainer');
+      notesContainer.innerHTML = '';
+      const releases = data.releases || [];
+      const inferredChipset = inferChipset(releases, data.model || '');
+
+      if (releases.length > 0 && selectedVersionTab === 'summary') {
+        renderSummaryView(notesContainer, releases, data.model || '', inferredChipset);
+        return;
+      }
+
+      if (releases.length > 0) {
+        const visibleReleases = selectedVersionTab === 'all'
+          ? releases
+          : releases.filter((rel) => rel.version === selectedVersionTab);
+
+        visibleReleases.forEach((rel) => {
+          const sec = document.createElement('div');
+          sec.className = 'release-section';
+
+          const header = document.createElement('div');
+          header.className = 'release-header';
+
+          const titleWrap = document.createElement('div');
+          const verSpan = document.createElement('span');
+          verSpan.className = 'release-version';
+          verSpan.textContent = `v${rel.version}`;
+          titleWrap.appendChild(verSpan);
+
+          if (rel.date) {
+            const dateSpan = document.createElement('span');
+            dateSpan.className = 'release-date';
+            dateSpan.textContent = rel.date;
+            titleWrap.appendChild(dateSpan);
+          }
+          header.appendChild(titleWrap);
+
+          if (rel.source_url) {
+            const link = document.createElement('a');
+            link.className = 'release-link';
+            link.href = rel.source_url;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.textContent = '공식 안내';
+            header.appendChild(link);
+          }
+          sec.appendChild(header);
+
+          const bodyWrap = document.createElement('div');
+          const items = (rel.items && rel.items.length > 0)
+            ? rel.items
+            : (rel.notes || []).map((t) => ({ kind: /^\d+\.\s+/.test(t.trim()) ? 'heading' : 'bullet', level: 1, text: t }));
+          renderNotesList(bodyWrap, items, data.model || '', inferredChipset);
+          sec.appendChild(bodyWrap);
+          notesContainer.appendChild(sec);
+        });
+      } else {
+        const items = (data.release_notes || []).map((t) => ({
+          kind: /^\d+\.\s+/.test(t.trim()) ? 'heading' : 'bullet',
+          level: 1,
+          text: t,
+        }));
+        renderNotesList(notesContainer, items, data.model || '', inferredChipset);
+      }
+    }
+
+    function escapeRegex(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function containsModel(text, model) {
+      if (!model || !text) return false;
+      const re = new RegExp(`(?<![A-Z0-9+])${escapeRegex(model.toUpperCase())}(?![A-Z0-9+])`);
+      return re.test(text.toUpperCase());
+    }
+
+    const KNOWN_CHIPSETS = ['MEDIATEK', 'QCA', 'QUALCOMM', 'REALTEK', 'BROADCOM', 'MTK', 'RTL', 'BCM'];
+
+    function extractChipsetVendor(tagText) {
+      const upper = tagText.toUpperCase();
+      for (const cs of KNOWN_CHIPSETS) {
+        if (upper.includes(cs)) {
+          if (cs === 'MTK') return 'MEDIATEK';
+          if (cs === 'QUALCOMM') return 'QCA';
+          if (cs === 'RTL') return 'REALTEK';
+          if (cs === 'BCM') return 'BROADCOM';
+          return cs;
+        }
+      }
+      return '';
+    }
+
+    function extractTagGeneration(tagText) {
+      const m = tagText.toUpperCase().match(/(?:^|\s)(BE|AX|AC)(?:\s|$)/);
+      return m ? m[1] : '';
+    }
+
+    function inferModelGeneration(model) {
+      const upper = (model || '').toUpperCase();
+      if (/\bBE\d+/i.test(upper)) return 'BE';
+      if (/\bAX\d+/i.test(upper)) return 'AX';
+      if (/\bA(?:C)?\d+/i.test(upper)) return 'AC';
+      return '';
+    }
+
+    function inferChipset(releases, model) {
+      if (!model || !releases) return '';
+      for (const rel of releases) {
+        const notes = rel.notes || [];
+        for (let i = 0; i < notes.length - 1; i++) {
+          const tagMatch = notes[i].trim().match(/^\[\s*(.+?)\s*\]/);
+          const nextNote = notes[i + 1].trim();
+          if (tagMatch && /^대상\s*제품\s*:/.test(nextNote) && containsModel(nextNote, model)) {
+            const vendor = extractChipsetVendor(tagMatch[1]);
+            if (vendor) return vendor;
+          }
+        }
+      }
+      return '';
+    }
+
+    function isUniversalTag(tag) {
+      return /^(공통|전체|일반|안내)$/.test(tag.trim());
+    }
+
+    function looksLikeProductOrChipsetTag(tagText) {
+      if (extractChipsetVendor(tagText)) return true;
+      if (/\b[A-Z]{1,4}\d{2,5}[A-Z0-9+]*\b/i.test(tagText)) return true;
+      if (/\b(Ring|Extender)\b/i.test(tagText)) return true;
+      return false;
+    }
+
+    function isTagUnrelated(tagText, nextText, model, inferredChipset) {
+      if (!model || isUniversalTag(tagText) || !looksLikeProductOrChipsetTag(tagText)) {
+        return false;
+      }
+      const inTag = containsModel(tagText, model);
+      const hasTargetList = /^(대상|지원)\s*제품\s*:/.test(nextText);
+      const inTargetList = hasTargetList && containsModel(nextText, model);
+      const tagChipset = extractChipsetVendor(tagText);
+      const tagGen = extractTagGeneration(tagText);
+      const modelGen = inferModelGeneration(model);
+      const genMismatch = tagGen && modelGen && tagGen !== modelGen;
+      const chipsetMatch = inferredChipset && tagChipset && tagChipset === inferredChipset && !genMismatch;
+      const chipsetMismatch = (inferredChipset && tagChipset && tagChipset !== inferredChipset) || genMismatch;
+
+      if (chipsetMismatch) return true;
+      if (!inTag && !inTargetList && !(chipsetMatch && !hasTargetList)) return true;
+      return false;
+    }
+
+    function classifyCategory(heading) {
+      if (!heading) return '기타 변경 사항';
+      if (/보안/.test(heading)) return '보안 패치';
+      if (/무선|EasyMesh/i.test(heading)) return '무선 · EasyMesh 개선';
+      if (/추가|신규|설정/.test(heading)) return '신규 기능 · 설정 추가';
+      if (/버그|안정성|읽기 전용/.test(heading)) return '버그 수정 · 안정성 개선';
+      return '기타 변경 사항';
+    }
+
+    function renderSummaryView(container, releases, model, inferredChipset) {
+      const buckets = {
+        '신규 기능 · 설정 추가': [],
+        '무선 · EasyMesh 개선': [],
+        '버그 수정 · 안정성 개선': [],
+        '기타 변경 사항': [],
+      };
+      const secNotes = [];
+      const vulnSet = new Set();
+      let relatedCount = 0;
+      let skippedCount = 0;
+
+      releases.forEach((rel) => {
+        const items = (rel.items && rel.items.length > 0)
+          ? rel.items
+          : (rel.notes || []).map((t) => ({ kind: /^\d+\.\s+/.test(t.trim()) ? 'heading' : 'bullet', level: 1, text: t }));
+
+        let currentBucket = '기타 변경 사항';
+        let prevTagUnrelated = false;
+
+        items.forEach((item, idx) => {
+          const trimmed = (item.text || '').trim();
+          if (!trimmed) return;
+          const kind = item.kind || 'bullet';
+          const level = item.level || 1;
+
+          if (kind === 'heading' || /^\d+\.\s+/.test(trimmed)) {
+            currentBucket = classifyCategory(trimmed);
+            prevTagUnrelated = false;
+            return;
+          }
+
+          const vulnIds = trimmed.match(/\b(?:CVE|KVE)-\d{4}-\d+\b/gi);
+          const remainder = trimmed
+            .replace(/\b(?:CVE|KVE)-\d{4}-\d+\b/gi, '')
+            .replace(/[,·\s]+/g, ' ')
+            .trim();
+          if (vulnIds && vulnIds.length > 0 && (remainder === '' || remainder === '해결')) {
+            vulnIds.forEach((id) => vulnSet.add(id.toUpperCase()));
+            return;
+          }
+
+          if (kind === 'paragraph') {
+            if (trimmed === '동작 변경' || trimmed === '안정성 및 동작 개선') return;
+            prevTagUnrelated = false;
+            relatedCount++;
+            if (currentBucket === '보안 패치') {
+              secNotes.push({ version: rel.version, text: trimmed, unrelated: false });
+            } else {
+              buckets[currentBucket].push({ version: rel.version, text: trimmed, unrelated: false, level: 1 });
+            }
+            return;
+          }
+
+          // 하위 불릿(level >= 2)은 요약에서 생략하고 핵심 1단 항목 위주로 표시
+          if (level >= 2) return;
+
+          const tagMatch = trimmed.match(/^\[\s*(.+?)\s*\]\s*([\s\S]*)$/);
+          const nextText = idx + 1 < items.length ? (items[idx + 1].text || '').trim() : '';
+
+          if (tagMatch && looksLikeProductOrChipsetTag(tagMatch[1])) {
+            const unrelated = isTagUnrelated(tagMatch[1], nextText, model, inferredChipset);
+            prevTagUnrelated = unrelated;
+            if (unrelated) {
+              skippedCount++;
+              if (!includeUnrelatedInSummary) return;
+            } else {
+              relatedCount++;
+            }
+            const entry = { version: rel.version, tag: tagMatch[1], text: tagMatch[2], unrelated };
+            if (currentBucket === '보안 패치') {
+              secNotes.push(entry);
+            } else {
+              buckets[currentBucket].push(entry);
+            }
+            return;
+          }
+
+          if (/^(대상|지원)\s*제품\s*:/.test(trimmed)) {
+            prevTagUnrelated = false;
+            return;
+          }
+
+          prevTagUnrelated = false;
+          relatedCount++;
+          const entry = { version: rel.version, text: trimmed, unrelated: false };
+          if (currentBucket === '보안 패치') {
+            secNotes.push(entry);
+          } else {
+            buckets[currentBucket].push(entry);
+          }
+        });
+      });
+
+      const card = document.createElement('div');
+      card.className = 'release-section';
+
+      const stats = document.createElement('div');
+      stats.className = 'summary-stats';
+      const cveCount = Array.from(vulnSet).filter((v) => v.startsWith('CVE-')).length;
+      const kveCount = Array.from(vulnSet).filter((v) => v.startsWith('KVE-')).length;
+      const statData = [
+        { label: '누적 버전', val: `${releases.length}개 버전` },
+        { label: `${model || '공유기'} 관련 변경`, val: `${relatedCount}건` },
+        { label: '누적 보안 패치', val: `CVE ${cveCount} · KVE ${kveCount}` },
+      ];
+      statData.forEach((s) => {
+        const box = document.createElement('div');
+        box.className = 'summary-stat-box';
+        box.innerHTML = `<div class="summary-stat-label">${s.label}</div><div class="summary-stat-val">${s.val}</div>`;
+        stats.appendChild(box);
+      });
+      card.appendChild(stats);
+
+      if (skippedCount > 0) {
+        const toolbar = document.createElement('div');
+        toolbar.className = 'summary-toolbar';
+        const lbl = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = includeUnrelatedInSummary;
+        cb.onchange = () => {
+          includeUnrelatedInSummary = cb.checked;
+          renderNotesSections(lastRenderedData);
+        };
+        lbl.appendChild(cb);
+        lbl.appendChild(document.createTextNode(`다른 모델 전용 항목도 함께 보기 (${skippedCount}건)`));
+        toolbar.appendChild(lbl);
+        card.appendChild(toolbar);
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'category-grid';
+
+      Object.entries(buckets).forEach(([title, entries]) => {
+        if (entries.length === 0) return;
+        const secCard = document.createElement('div');
+        secCard.className = 'category-card';
+        secCard.innerHTML = `<div class="category-card-header">${title} (${entries.length})</div>`;
+        const body = document.createElement('div');
+        body.className = 'category-card-body';
+        const ul = document.createElement('ul');
+
+        entries.forEach((entry) => {
+          const li = document.createElement('li');
+          li.className = 'note-item' + (entry.unrelated ? ' is-unrelated' : '');
+          const ver = document.createElement('span');
+          ver.className = 'ver-pill';
+          ver.textContent = `v${entry.version}`;
+          li.appendChild(ver);
+          if (entry.tag) {
+            const pill = document.createElement('span');
+            pill.className = 'tag-pill';
+            pill.textContent = entry.tag;
+            li.appendChild(pill);
+          }
+          appendFormattedText(li, entry.text, '');
+          ul.appendChild(li);
+        });
+
+        body.appendChild(ul);
+        secCard.appendChild(body);
+        grid.appendChild(secCard);
+      });
+
+      if (vulnSet.size > 0 || secNotes.length > 0) {
+        const secCard = document.createElement('div');
+        secCard.className = 'category-card';
+        secCard.innerHTML = `<div class="category-card-header">보안 패치 (${vulnSet.size}건)</div>`;
+        const body = document.createElement('div');
+        body.className = 'category-card-body';
+
+        if (vulnSet.size > 0) {
+          const vGrid = document.createElement('div');
+          vGrid.className = 'vuln-grid';
+          Array.from(vulnSet).forEach((id) => vGrid.appendChild(createVulnLink(id)));
+          body.appendChild(vGrid);
+        }
+        if (secNotes.length > 0) {
+          const ul = document.createElement('ul');
+          ul.style.marginTop = vulnSet.size > 0 ? '10px' : '0';
+          secNotes.forEach((entry) => {
+            const li = document.createElement('li');
+            li.className = 'note-item';
+            const ver = document.createElement('span');
+            ver.className = 'ver-pill';
+            ver.textContent = `v${entry.version}`;
+            li.appendChild(ver);
+            appendFormattedText(li, entry.text, '');
+            ul.appendChild(li);
+          });
+          body.appendChild(ul);
+        }
+        secCard.appendChild(body);
+        grid.appendChild(secCard);
+      }
+
+      card.appendChild(grid);
+      container.appendChild(card);
+    }
+
+    function renderNotesList(container, items, model, inferredChipset) {
+      if (!items || items.length === 0) {
+        const ul = document.createElement('ul');
+        const li = document.createElement('li');
+        li.textContent = '표시할 업데이트 내역이 없습니다.';
+        ul.appendChild(li);
+        container.appendChild(ul);
+        return;
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'category-grid';
+      container.appendChild(grid);
+
+      let currentUl = null;
+      let currentCardBody = null;
+      let currentVulnGrid = null;
+      let prevTagUnrelated = false;
+
+      const startCategoryCard = (title) => {
+        const card = document.createElement('div');
+        card.className = 'category-card';
+
+        if (title) {
+          const header = document.createElement('div');
+          header.className = 'category-card-header';
+          header.textContent = title;
+          card.appendChild(header);
+        }
+
+        const body = document.createElement('div');
+        body.className = 'category-card-body';
+        card.appendChild(body);
+        grid.appendChild(card);
+        currentCardBody = body;
+        currentUl = null;
+        currentVulnGrid = null;
+      };
+
+      const ensureCard = () => {
+        if (!currentCardBody) {
+          startCategoryCard('');
+        }
+      };
+
+      const ensureUl = () => {
+        ensureCard();
+        if (!currentUl || currentCardBody.lastElementChild !== currentUl) {
+          const ul = document.createElement('ul');
+          currentCardBody.appendChild(ul);
+          currentUl = ul;
+        }
+        return currentUl;
+      };
+
+      items.forEach((item, idx) => {
+        const trimmed = (item.text || '').trim();
+        if (!trimmed) return;
+        const kind = item.kind || 'bullet';
+        const level = item.level || 1;
+
+        // 대분류 (heading 또는 "1. ...") -> 독립 카드 생성
+        if (kind === 'heading' || /^\d+\.\s+/.test(trimmed)) {
+          prevTagUnrelated = false;
+          startCategoryCard(trimmed);
+          return;
+        }
+
+        // 문단(<p>) 또는 소제목 -> 현재 카드의 맨 뒤에 순서대로 추가
+        if (kind === 'paragraph') {
+          ensureCard();
+          prevTagUnrelated = false;
+          currentVulnGrid = null;
+          if (trimmed === '동작 변경' || trimmed === '안정성 및 동작 개선') {
+            const sub = document.createElement('div');
+            sub.className = 'note-subheading';
+            sub.textContent = trimmed;
+            currentCardBody.appendChild(sub);
+          } else {
+            const p = document.createElement('p');
+            p.className = 'note-paragraph';
+            appendFormattedText(p, trimmed, '');
+            currentCardBody.appendChild(p);
+          }
+          return;
+        }
+
+        // CVE/KVE 나열 줄은 칩 그리드로 깔끔하게 모아 표시
+        const vulnIds = trimmed.match(/\b(?:CVE|KVE)-\d{4}-\d+\b/gi);
+        const remainder = trimmed
+          .replace(/\b(?:CVE|KVE)-\d{4}-\d+\b/gi, '')
+          .replace(/[,·\s]+/g, ' ')
+          .trim();
+        if (vulnIds && vulnIds.length > 0 && (remainder === '' || remainder === '해결')) {
+          ensureCard();
+          if (!currentVulnGrid || currentCardBody.lastElementChild !== currentVulnGrid) {
+            currentVulnGrid = document.createElement('div');
+            currentVulnGrid.className = 'vuln-grid';
+            currentCardBody.appendChild(currentVulnGrid);
+          }
+          vulnIds.forEach((rawId) => {
+            currentVulnGrid.appendChild(createVulnLink(rawId.toUpperCase()));
+          });
+          return;
+        }
+
+        const ul = ensureUl();
+        const li = document.createElement('li');
+        li.className = 'note-item';
+        if (level >= 3) {
+          li.classList.add('level-3');
+        } else if (level === 2) {
+          li.classList.add('level-2');
+        }
+
+        const tagMatch = trimmed.match(/^\[\s*(.+?)\s*\]\s*([\s\S]*)$/);
+        if (tagMatch && looksLikeProductOrChipsetTag(tagMatch[1])) {
+          const tagText = tagMatch[1];
+          const restText = tagMatch[2];
+          const nextText = idx + 1 < items.length ? (items[idx + 1].text || '').trim() : '';
+
+          const unrelated = isTagUnrelated(tagText, nextText, model, inferredChipset);
+          prevTagUnrelated = unrelated;
+          if (unrelated) {
+            li.classList.add('is-unrelated');
+          }
+
+          const pill = document.createElement('span');
+          pill.className = 'tag-pill';
+          pill.textContent = tagText;
+          li.appendChild(pill);
+          appendFormattedText(li, restText, '');
+          ul.appendChild(li);
+          return;
+        }
+
+        if (/^(대상|지원)\s*제품\s*:/.test(trimmed)) {
+          li.classList.add('note-sub');
+          if (prevTagUnrelated || (model && !containsModel(trimmed, model))) {
+            li.classList.add('is-unrelated');
+          }
+          appendFormattedText(li, trimmed.replace(/\n+/g, ' '), model);
+          ul.appendChild(li);
+          prevTagUnrelated = false;
+          return;
+        }
+
+        if (/^\(.*\)$/.test(trimmed)) {
+          li.classList.add('note-sub');
+          if (prevTagUnrelated) {
+            li.classList.add('is-unrelated');
+          }
+          appendFormattedText(li, trimmed, '');
+          ul.appendChild(li);
+          return;
+        }
+
+        prevTagUnrelated = false;
+        appendFormattedText(li, trimmed, '');
+        ul.appendChild(li);
+      });
+    }
+
+    function createVulnLink(id) {
+      const a = document.createElement('a');
+      a.className = 'vuln-link';
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = id;
+      a.href = id.startsWith('CVE-')
+        ? `https://www.cve.org/CVERecord?id=${encodeURIComponent(id)}`
+        : `https://www.google.com/search?q=${encodeURIComponent(id)}`;
+      return a;
+    }
+
+    function appendFormattedText(el, text, highlightModel) {
+      const vulnRe = /\b((?:CVE|KVE)-\d{4}-\d+)\b/gi;
+      let lastIdx = 0;
+      let match;
+      while ((match = vulnRe.exec(text)) !== null) {
+        if (match.index > lastIdx) {
+          appendHighlightedModelText(el, text.slice(lastIdx, match.index), highlightModel);
+        }
+        el.appendChild(createVulnLink(match[1].toUpperCase()));
+        lastIdx = vulnRe.lastIndex;
+      }
+      if (lastIdx < text.length) {
+        appendHighlightedModelText(el, text.slice(lastIdx), highlightModel);
+      }
+    }
+
+    function appendHighlightedModelText(el, text, model) {
+      if (!model) {
+        el.appendChild(document.createTextNode(text));
+        return;
+      }
+      const re = new RegExp(`(?<![A-Z0-9+])(${escapeRegex(model)})(?![A-Z0-9+])`, 'gi');
+      let lastIdx = 0;
+      let match;
+      while ((match = re.exec(text)) !== null) {
+        if (match.index > lastIdx) {
+          el.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+        }
+        const span = document.createElement('span');
+        span.className = 'model-hit';
+        span.textContent = match[1];
+        el.appendChild(span);
+        lastIdx = re.lastIndex;
+      }
+      if (lastIdx < text.length) {
+        el.appendChild(document.createTextNode(text.slice(lastIdx)));
+      }
+    }
+
+    loadCachedOnStart();
+  </script>
+</body>
+</html>
