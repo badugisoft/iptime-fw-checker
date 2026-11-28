@@ -32,8 +32,16 @@
    CACHE_PATH=./data/cache.json go run ./cmd/server
    ```
 
-3. 또는 Docker Compose로 실행:
+3. 또는 Docker / Docker Compose로 실행:
    ```bash
+   # GitHub Container Registry 사전 빌드 이미지 사용 (linux/amd64, linux/arm64)
+   docker run -d --name iptime-fw-checker \
+     -p 8765:8765 \
+     --env-file .env \
+     -v "$(pwd)/data:/app/data" \
+     ghcr.io/badugisoft/iptime-fw-checker:latest
+
+   # 또는 로컬 소스로 직접 빌드해 실행
    docker compose up --build
    ```
 
@@ -63,9 +71,12 @@
 
 ```text
 iptime-fw-checker/
+├── .agents/skills/              # 프로젝트 전용 커밋·푸시 및 릴리즈 스킬
 ├── .github/
 │   ├── ISSUE_TEMPLATE/          # 버그 제보 및 공유기 지원 요청 템플릿
-│   └── workflows/ci.yml         # Go fmt/vet/test/build 및 Docker 빌드 CI
+│   └── workflows/
+│       ├── ci.yml               # Go 검증/테스트 및 GHCR 컨테이너 자동 빌드·푸시
+│       └── release.yml          # v* 태그 기반 GitHub Release 및 바이너리 자동 빌드
 ├── cmd/server/main.go           # 서버 진입점 및 graceful shutdown
 ├── internal/
 │   ├── cache/                   # 로컬 JSON 파일 캐시 (Store)
@@ -78,6 +89,7 @@ iptime-fw-checker/
 │   └── static/index.html        # 단일 페이지 웹 UI (SPA)
 ├── data/                        # 로컬 캐시 볼륨 마운트 경로
 ├── docs/IMPLEMENTATION.md       # 상세 구현 설계 문서
+├── CHANGELOG.md                 # 버전별 변경이력 (Keep a Changelog)
 ├── CONTRIBUTING.md
 ├── LICENSE                      # MIT License
 ├── Makefile

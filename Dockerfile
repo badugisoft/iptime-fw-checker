@@ -10,6 +10,10 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/iptime-
 
 FROM alpine:3.21
 
+LABEL org.opencontainers.image.source="https://github.com/badugisoft/iptime-fw-checker"
+LABEL org.opencontainers.image.description="ipTIME router firmware version checker and cumulative release notes viewer"
+LABEL org.opencontainers.image.licenses="MIT"
+
 RUN apk add --no-cache ca-certificates tzdata
 
 WORKDIR /app

@@ -1,0 +1,121 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Verify tests
+        run: |
+          gofmt -l . | (! grep .)
+          go vet ./...
+          go test -race ./...
+
+      - name: Build release binaries
+        run: |
+          mkdir -p dist
+          VERSION="${GITHUB_REF_NAME}"
+          PLATFORMS=(
+            "linux/amd64"
+            "linux/arm64"
+            "darwin/amd64"
+            "darwin/arm64"
+            "windows/amd64"
+          )
+
+          for platform in "${PLATFORMS[@]}"; do
+            GOOS="${platform%/*}"
+            GOARCH="${platform#*/}"
+            OUTPUT_NAME="iptime-fw-checker_${VERSION}_${GOOS}_${GOARCH}"
+            BIN_NAME="iptime-fw-checker"
+            if [ "$GOOS" = "windows" ]; then
+              BIN_NAME="iptime-fw-checker.exe"
+            fi
+
+            echo "Building ${OUTPUT_NAME}..."
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" \
+              go build -trimpath -ldflags="-s -w" -o "dist/${BIN_NAME}" ./cmd/server
+
+            if [ "$GOOS" = "windows" ]; then
+              (cd dist && zip -q "${OUTPUT_NAME}.zip" "${BIN_NAME}")
+            else
+              tar -C dist -czf "dist/${OUTPUT_NAME}.tar.gz" "${BIN_NAME}"
+            fi
+            rm -f "dist/${BIN_NAME}"
+          done
+
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          ls -lh dist
+
+      - name: Prepare release notes from CHANGELOG.md
+        id: notes
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION_NO_V="${TAG#v}"
+          REPO_URL="https://github.com/${{ github.repository }}"
+
+          PREV_TAG=$(git tag --sort=-v:refname | grep -Fx -v "$TAG" | head -n 1 || true)
+          if [ -n "$PREV_TAG" ]; then
+            COMPARE_LINE="**Full Changelog / 소스코드 비교:** [${PREV_TAG}...${TAG}](${REPO_URL}/compare/${PREV_TAG}...${TAG})"
+          else
+            FIRST_COMMIT=$(git rev-list --max-parents=0 HEAD | tail -n 1)
+            COMPARE_LINE="**Full Changelog / 소스코드 비교:** [${FIRST_COMMIT:0:7}...${TAG}](${REPO_URL}/compare/${FIRST_COMMIT}...${TAG})"
+          fi
+
+          SECTION=$(awk -v tag="$TAG" -v ver="$VERSION_NO_V" '
+            BEGIN { in_section = 0 }
+            /^\[.*\]:[[:space:]]+http/ {
+              if (in_section) exit
+            }
+            /^## \[/ {
+              if (in_section) exit
+              if ($0 ~ "^## \\[" tag "\\]" || $0 ~ "^## \\[" ver "\\]") {
+                in_section = 1
+                next
+              }
+            }
+            in_section { print }
+          ' CHANGELOG.md | sed -e '/./,$!d')
+
+          {
+            if [ -n "$SECTION" ]; then
+              echo "## 변경사항 (Changelog)"
+              echo ""
+              echo "$SECTION"
+              echo ""
+            fi
+            echo "---"
+            echo ""
+            echo "### 컨테이너 이미지"
+            echo "\`\`\`bash"
+            echo "docker pull ghcr.io/${{ github.repository }}:${VERSION_NO_V}"
+            echo "\`\`\`"
+            echo ""
+            echo "$COMPARE_LINE"
+          } > release_notes.md
+
+          cat release_notes.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release_notes.md
+          generate_release_notes: true
+          files: dist/*
