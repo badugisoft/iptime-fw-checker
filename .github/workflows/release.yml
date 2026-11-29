@@ -127,13 +127,22 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           VERSION="${TAG#v}"
-          SHA256=$(curl -fsSL "https://github.com/${{ github.repository }}/archive/refs/tags/${TAG}.tar.gz" | sha256sum | awk '{print $1}')
+          get_sha() {
+            awk -v f="$1" '$2 == f {print $1}' dist/SHA256SUMS.txt
+          }
+          SHA256_DARWIN_ARM64=$(get_sha "iptime-fw-checker_${TAG}_darwin_arm64.tar.gz")
+          SHA256_DARWIN_AMD64=$(get_sha "iptime-fw-checker_${TAG}_darwin_amd64.tar.gz")
+          SHA256_LINUX_ARM64=$(get_sha "iptime-fw-checker_${TAG}_linux_arm64.tar.gz")
+          SHA256_LINUX_AMD64=$(get_sha "iptime-fw-checker_${TAG}_linux_amd64.tar.gz")
           gh api repos/badugisoft/homebrew-tap/dispatches \
             -f event_type=update-tap \
             -f "client_payload[kind]=formula" \
             -f "client_payload[name]=iptime-fw-checker" \
             -f "client_payload[version]=$VERSION" \
-            -f "client_payload[sha256]=$SHA256"
+            -f "client_payload[sha256_darwin_arm64]=$SHA256_DARWIN_ARM64" \
+            -f "client_payload[sha256_darwin_amd64]=$SHA256_DARWIN_AMD64" \
+            -f "client_payload[sha256_linux_arm64]=$SHA256_LINUX_ARM64" \
+            -f "client_payload[sha256_linux_amd64]=$SHA256_LINUX_AMD64"
 
   docker-build:
     needs: release
