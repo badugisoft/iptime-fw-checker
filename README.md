@@ -19,34 +19,56 @@
 
 ## 빠른 시작
 
+### Homebrew로 설치 및 실행 (macOS / Linux)
+
+1. 탭(Tap)을 등록하고 설치:
+   ```bash
+   brew tap badugisoft/tap
+   brew install iptime-fw-checker
+   ```
+
+2. 또는 경로를 지정해 한 번에 설치:
+   ```bash
+   brew install badugisoft/tap/iptime-fw-checker
+   ```
+
+3. 실행 (현재 디렉터리의 `.env`를 읽거나 환경 변수를 직접 지정, 로컬 실행 시 `CACHE_PATH` 지정 권장):
+   ```bash
+   ROUTER_URL=http://192.168.0.1 ROUTER_USER=admin ROUTER_PASSWORD=your_password CACHE_PATH=./cache.json iptime-fw-checker
+   ```
+
+### 소스에서 직접 실행 (Go 1.24+)
+
 1. 환경 변수 파일 준비:
    ```bash
    cp .env.example .env
    # .env 파일에 공유기 주소(ROUTER_URL), 관리자 계정(ROUTER_USER, ROUTER_PASSWORD) 입력
    ```
 
-2. 로컬 실행 (Go 1.24+):
+2. 실행:
    ```bash
    make run
    # 또는
    CACHE_PATH=./data/cache.json go run ./cmd/server
    ```
 
-3. 또는 Docker / Docker Compose로 실행:
-   ```bash
-   # GitHub Container Registry 사전 빌드 이미지 사용 (linux/amd64, linux/arm64)
-   docker run -d --name iptime-fw-checker \
-     -p 8765:8765 \
-     --env-file .env \
-     -v "$(pwd)/data:/app/data" \
-     ghcr.io/badugisoft/iptime-fw-checker:latest
+### Docker / Docker Compose로 실행
 
-   # 또는 로컬 소스로 직접 빌드해 실행
-   docker compose up --build
-   ```
+```bash
+# GitHub Container Registry 사전 빌드 이미지 사용 (linux/amd64, linux/arm64)
+docker run -d --name iptime-fw-checker \
+  -p 8765:8765 \
+  --env-file .env \
+  -v "$(pwd)/data:/app/data" \
+  ghcr.io/badugisoft/iptime-fw-checker:latest
 
-4. 브라우저에서 접속:
-   - `http://localhost:8765` (기본 `PORT=8765`)
+# 또는 로컬 소스로 직접 빌드해 실행
+docker compose up --build
+```
+
+### 웹 UI 접속
+
+- `http://localhost:8765` (기본 `PORT=8765`)
 
 ## 환경 변수
 
@@ -75,7 +97,7 @@ iptime-fw-checker/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/          # 버그 제보 및 공유기 지원 요청 템플릿
 │   └── workflows/
-│       └── release.yml          # v* 태그 기반 GitHub Release, 바이너리 및 GHCR 컨테이너 빌드
+│       └── release.yml          # v* 태그 기반 GitHub Release, 바이너리, Homebrew Tap 및 GHCR 컨테이너 빌드
 ├── cmd/server/main.go           # 서버 진입점 및 graceful shutdown
 ├── internal/
 │   ├── cache/                   # 로컬 JSON 파일 캐시 (Store)
