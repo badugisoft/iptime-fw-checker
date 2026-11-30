@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [v0.2.0] - 2026-11-30
+
 ### Added
 - 새 버전 발견 시 공유기 펌웨어 업데이트 페이지(`/ui/firmware`)로 바로 이동하는 버튼 추가
 
@@ -24,5 +26,6 @@
 - `.github/workflows/ci.yml`에서 `ghcr.io/badugisoft/iptime-fw-checker` 멀티아키텍처(`linux/amd64`, `linux/arm64`) 컨테이너 이미지 자동 빌드·푸시 지원
 - 프로젝트 전용 에이전트 스킬 추가 (`.agents/skills/commit-and-push`, `.agents/skills/release`)
 
-[Unreleased]: https://github.com/badugisoft/iptime-fw-checker/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/badugisoft/iptime-fw-checker/compare/v0.2.0...HEAD
+[v0.2.0]: https://github.com/badugisoft/iptime-fw-checker/compare/v0.1.0...v0.2.0
 [v0.1.0]: https://github.com/badugisoft/iptime-fw-checker/compare/2179b2b...v0.1.0
