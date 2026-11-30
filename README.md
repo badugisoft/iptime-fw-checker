@@ -1,6 +1,23 @@
 # ipTIME Firmware Checker
 
-로컬 ipTIME 공유기의 모델명과 현재·최신 펌웨어 버전을 자동 조회하고, 현재 버전과 최신 버전 사이의 누적 업데이트 내역(릴리즈 노트)을 단일 페이지 웹 UI에서 확인할 수 있는 Go 기반 도구입니다.
+[![Release](https://img.shields.io/github/v/release/badugisoft/iptime-fw-checker?sort=semver)](https://github.com/badugisoft/iptime-fw-checker/releases)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/badugisoft/iptime-fw-checker)](./go.mod)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![GHCR](https://img.shields.io/badge/ghcr.io-iptime--fw--checker-2496ED?logo=docker&logoColor=white)](https://github.com/badugisoft/iptime-fw-checker/pkgs/container/iptime-fw-checker)
+[![GitHub Pages](https://img.shields.io/badge/Project%20Page-GitHub%20Pages-38bdf8)](https://badugisoft.github.io/iptime-fw-checker/)
+
+로컬 ipTIME 공유기의 모델명과 현재·최신 펌웨어 버전을 자동 조회하고, **현재 버전부터 최신 버전까지의 누적 업데이트 내역(릴리즈 노트)과 보안 패치(CVE/KVE)**를 단일 페이지 웹 UI에서 한눈에 확인할 수 있는 Go 기반 도구입니다.
+
+> 🌐 **프로젝트 안내 페이지:** https://badugisoft.github.io/iptime-fw-checker/
+
+## 스크린샷
+
+![ipTIME Firmware Checker 웹 UI](./docs/images/screenshot-main.png)
+
+## 왜 필요한가요?
+
+ipTIME 공유기 관리자 화면에서는 **"새 펌웨어 있음"** 여부만 표시될 뿐, 내 공유기 버전과 최신 버전 사이에 어떤 기능 개선·버그 수정·보안 패치가 누적되었는지 확인하려면 공식 다운로드 게시판을 일일이 찾아봐야 합니다.  
+`iptime-fw-checker`는 이 과정을 자동화해, **내 공유기 모델과 칩셋 세대에 해당하는 변경사항만** 깔끔하게 모아 보여줍니다.
 
 ## 주요 기능
 
@@ -97,6 +114,7 @@ iptime-fw-checker/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/          # 버그 제보 및 공유기 지원 요청 템플릿
 │   └── workflows/
+│       ├── pages.yml            # GitHub Pages 자동 빌드 및 배포
 │       └── release.yml          # v* 태그 기반 GitHub Release, 바이너리, Homebrew Tap 및 GHCR 컨테이너 빌드
 ├── cmd/server/main.go           # 서버 진입점 및 graceful shutdown
 ├── internal/
@@ -108,8 +126,12 @@ iptime-fw-checker/
 ├── web/
 │   ├── embed.go                 # 정적 UI 바이너리 임베드
 │   └── static/index.html        # 단일 페이지 웹 UI (SPA)
+├── site/
+│   └── index.html               # GitHub Pages 홍보/안내 랜딩 페이지
 ├── data/                        # 로컬 캐시 볼륨 마운트 경로
-├── docs/IMPLEMENTATION.md       # 상세 구현 설계 문서
+├── docs/
+│   ├── images/                  # README 및 GitHub Pages용 스크린샷
+│   └── IMPLEMENTATION.md        # 상세 구현 설계 문서
 ├── CHANGELOG.md                 # 버전별 변경이력 (Keep a Changelog)
 ├── CONTRIBUTING.md
 ├── LICENSE                      # MIT License

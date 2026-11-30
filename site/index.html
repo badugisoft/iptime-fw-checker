@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ipTIME Firmware Checker — 공유기 펌웨어 &amp; 누적 릴리즈 노트 뷰어</title>
+  <meta name="description" content="로컬 ipTIME 공유기의 모델명과 현재·최신 펌웨어 버전을 자동 조회하고, 현재 버전부터 최신 버전까지의 누적 업데이트 내역과 보안 패치(CVE/KVE)를 한눈에 확인하는 오픈소스 웹 UI 도구입니다." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="ipTIME Firmware Checker" />
+  <meta property="og:description" content="로컬 ipTIME 공유기의 펌웨어 버전과 누적 릴리즈 노트를 한눈에 확인하는 Go 기반 단일 바이너리 웹 UI 도구" />
+  <meta property="og:url" content="https://badugisoft.github.io/iptime-fw-checker/" />
+  <meta property="og:image" content="https://badugisoft.github.io/iptime-fw-checker/images/screenshot-main.png" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-elev: #111a2e;
+      --card: #162033;
+      --border: #26354d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top center, #13223d 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container {
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    /* Nav */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      background: rgba(11, 17, 32, 0.8);
+      border-bottom: 1px solid rgba(38, 53, 77, 0.7);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 60px;
+      gap: 16px;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 0.92rem;
+    }
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 48px;
+      text-align: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0 auto 18px;
+      max-width: 780px;
+      font-size: clamp(2rem, 4.5vw, 3.1rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0 auto 30px;
+      max-width: 650px;
+      color: var(--muted);
+      font-size: 1.08rem;
+    }
+    .cta-group {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 48px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.96rem;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .btn:hover { text-decoration: none; transform: translateY(-1px); }
+    .btn-primary {
+      background: var(--accent);
+      color: #0b1120;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); }
+
+    /* Screenshot Frame */
+    .preview-wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .preview-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 16px;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border);
+    }
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot.r { background: #ef4444; }
+    .dot.y { background: #f59e0b; }
+    .dot.g { background: #22c55e; }
+    .preview-url {
+      margin-left: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .preview-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Sections */
+    section {
+      padding: 64px 0;
+    }
+    .section-title {
+      text-align: center;
+      margin: 0 0 10px;
+      font-size: 1.75rem;
+    }
+    .section-sub {
+      text-align: center;
+      margin: 0 auto 38px;
+      max-width: 600px;
+      color: var(--muted);
+    }
+
+    /* Features Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.08rem;
+      color: var(--text);
+    }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+    .icon-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 12px;
+      font-size: 1rem;
+    }
+
+    /* Install */
+    .install-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .code-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .code-head h3 {
+      margin: 0;
+      font-size: 1.02rem;
+    }
+    .copy-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .copy-btn:hover { color: var(--text); border-color: var(--accent); }
+    pre {
+      margin: 0;
+      padding: 14px;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.84rem;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 0 48px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+    }
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .nav-links { gap: 12px; font-size: 0.84rem; }
+      .hero { padding: 48px 0 32px; }
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="container nav-inner">
+      <a class="brand" href="#">
+        <span class="brand-dot"></span>
+        <span>ipTIME Firmware Checker</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features">주요 기능</a>
+        <a href="#install">설치 방법</a>
+        <a href="https://github.com/badugisoft/iptime-fw-checker" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="pill">Go 단일 바이너리 · 외부 의존성 없음 · Docker &amp; Homebrew 지원</div>
+        <h1>ipTIME 공유기 펌웨어 누적 변경사항을 한눈에</h1>
+        <p>
+          관리자 페이지에서는 "새 버전 있음"만 보일 뿐, 내 버전부터 최신 버전까지 어떤 기능 개선과 보안 패치가 있었는지 알기 어렵습니다.
+          <strong>ipTIME Firmware Checker</strong>는 공유기 모델과 버전을 자동 조회하고, 그 사이의 모든 릴리즈 노트를 한 화면에 모아 보여줍니다.
+        </p>
+        <div class="cta-group">
+          <a class="btn btn-primary" href="#install">빠른 시작</a>
+          <a class="btn btn-secondary" href="https://github.com/badugisoft/iptime-fw-checker" target="_blank" rel="noopener">GitHub 저장소</a>
+          <a class="btn btn-secondary" href="https://github.com/badugisoft/iptime-fw-checker/releases" target="_blank" rel="noopener">최신 릴리즈</a>
+        </div>
+
+        <div class="preview-wrap">
+          <div class="preview-bar">
+            <span class="dot r"></span>
+            <span class="dot y"></span>
+            <span class="dot g"></span>
+            <span class="preview-url">http://localhost:8765</span>
+          </div>
+          <img src="images/screenshot-main.png" alt="ipTIME Firmware Checker 웹 UI 실행 화면" loading="eager" />
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <h2 class="section-title">핵심 기능</h2>
+        <p class="section-sub">업데이트 버튼을 누르기 전, 실제로 내 공유기에 적용될 변경사항만 빠르게 파악하세요.</p>
+        <div class="grid">
+          <div class="card">
+            <div class="icon-badge">01</div>
+            <h3>공유기 정보 자동 조회</h3>
+            <p>신형 ipTIME 관리자 UI(<code>/cgi/service.cgi</code> JSON-RPC)에 접속해 모델명, 현재 펌웨어 버전, 온라인 최신 버전을 자동으로 가져옵니다.</p>
+          </div>
+          <div class="card">
+            <div class="icon-badge">02</div>
+            <h3>버전별 누적 릴리즈 노트</h3>
+            <p>ipTIME 공식 다운로드 게시판에서 현재 버전 초과 ~ 최신 버전 이하 구간의 모든 게시글을 수집하고, 원본 HTML 문단 구조를 보존합니다.</p>
+          </div>
+          <div class="card">
+            <div class="icon-badge">03</div>
+            <h3>요약 모아보기 &amp; 버전 탭</h3>
+            <p><code>요약 모아보기</code>, <code>전체</code>, 개별 버전 탭 전환을 지원하며 주제별 통합 카드와 누적 보안 패치(CVE/KVE) 건수를 요약합니다.</p>
+          </div>
+          <div class="card">
+            <div class="icon-badge">04</div>
+            <h3>모델 · 칩셋 · 세대 필터링</h3>
+            <p><code>AC</code> / <code>BE</code> / <code>AX</code> 세대와 대상 제품 목록을 자동 추론해, 현재 사용 중인 공유기와 무관한 항목은 흐리게 표시합니다.</p>
+          </div>
+          <div class="card">
+            <div class="icon-badge">05</div>
+            <h3>보안 취약점(CVE/KVE) 링크</h3>
+            <p>릴리즈 노트에 포함된 CVE 및 KVE 번호를 자동으로 배지화하고, 상세 정보를 바로 확인할 수 있는 외부 링크를 연결합니다.</p>
+          </div>
+          <div class="card">
+            <div class="icon-badge">06</div>
+            <h3>단일 바이너리 &amp; 로컬 캐싱</h3>
+            <p><code>go:embed</code>로 웹 UI를 내장한 Go 표준 라이브러리 기반 단일 바이너리입니다. JSON 로컬 캐시와 강제 새로고침을 모두 지원합니다.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="container">
+        <h2 class="section-title">설치 및 실행</h2>
+        <p class="section-sub">Homebrew, Docker, 또는 Go 소스 빌드로 1분 안에 로컬 네트워크에서 실행할 수 있습니다.</p>
+        <div class="install-grid">
+          <div class="code-card">
+            <div class="code-head">
+              <h3>Homebrew (macOS / Linux)</h3>
+              <button class="copy-btn" data-copy="brew install badugisoft/tap/iptime-fw-checker">복사</button>
+            </div>
+            <pre>brew tap badugisoft/tap
+brew install iptime-fw-checker
+
+ROUTER_URL=http://192.168.0.1 \
+ROUTER_USER=admin \
+ROUTER_PASSWORD=your_password \
+CACHE_PATH=./cache.json \
+iptime-fw-checker</pre>
+          </div>
+
+          <div class="code-card">
+            <div class="code-head">
+              <h3>Docker (GHCR 멀티아키텍처)</h3>
+              <button class="copy-btn" data-copy="docker run -d --name iptime-fw-checker -p 8765:8765 --env-file .env -v &quot;$(pwd)/data:/app/data&quot; ghcr.io/badugisoft/iptime-fw-checker:latest">복사</button>
+            </div>
+            <pre>docker run -d --name iptime-fw-checker \
+  -p 8765:8765 \
+  --env-file .env \
+  -v "$(pwd)/data:/app/data" \
+  ghcr.io/badugisoft/iptime-fw-checker:latest</pre>
+          </div>
+
+          <div class="code-card">
+            <div class="code-head">
+              <h3>Go 소스에서 직접 실행 (1.24+)</h3>
+              <button class="copy-btn" data-copy="git clone https://github.com/badugisoft/iptime-fw-checker.git &amp;&amp; cd iptime-fw-checker &amp;&amp; cp .env.example .env &amp;&amp; make run">복사</button>
+            </div>
+            <pre>git clone https://github.com/badugisoft/iptime-fw-checker.git
+cd iptime-fw-checker
+cp .env.example .env
+# .env에 공유기 주소 및 계정 입력
+make run</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-links">
+        <a href="https://github.com/badugisoft/iptime-fw-checker" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/badugisoft/iptime-fw-checker/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/badugisoft/iptime-fw-checker/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+        <a href="https://github.com/badugisoft/iptime-fw-checker/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/badugisoft/iptime-fw-checker/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+      </div>
+      <div>© 2026 badugisoft · Built for local ipTIME router management</div>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('.copy-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const text = btn.getAttribute('data-copy');
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          const prev = btn.textContent;
+          btn.textContent = '복사됨';
+          setTimeout(() => { btn.textContent = prev; }, 1500);
+        } catch (_) {
+          // ignore clipboard errors
+        }
+      });
+    });
+  </script>
+</body>
+</html>
