@@ -15,12 +15,17 @@ import (
 )
 
 type mockRouter struct {
-	info router.FirmwareInfo
-	err  error
+	info    router.FirmwareInfo
+	err     error
+	baseURL string
 }
 
 func (m mockRouter) FetchFirmwareInfo(_ context.Context) (router.FirmwareInfo, error) {
 	return m.info, m.err
+}
+
+func (m mockRouter) BaseURL() string {
+	return m.baseURL
 }
 
 type mockScraper struct {
@@ -151,5 +156,54 @@ func TestCheckFirmwareErrors(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadGateway {
 		t.Fatalf("gateway error status = %d, want 502", rec.Code)
+	}
+}
+
+func TestFirmwareUpdateURL(t *testing.T) {
+	store := cache.NewStore(filepath.Join(t.TempDir(), "cache.json"))
+	r := mockRouter{
+		baseURL: "http://192.168.0.1/",
+		info: router.FirmwareInfo{
+			Model:          "AX3000M",
+			CurrentVersion: "15.30.0",
+			LatestVersion:  "15.35.0",
+		},
+	}
+	sc := mockScraper{
+		notes: scraper.ReleaseNotes{Notes: []string{"보안 패치"}},
+	}
+	h := New(store, r, sc)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/check", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/check status = %d, want 200", rec.Code)
+	}
+
+	var checkResp checkResponse
+	if err := json.NewDecoder(rec.Body).Decode(&checkResp); err != nil {
+		t.Fatalf("decode /api/check failed: %v", err)
+	}
+	wantURL := "http://192.168.0.1/ui/firmware"
+	if checkResp.FirmwareUpdateURL != wantURL {
+		t.Fatalf("FirmwareUpdateURL = %q, want %q", checkResp.FirmwareUpdateURL, wantURL)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/cache", nil)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/cache status = %d, want 200", rec.Code)
+	}
+
+	var cacheResp struct {
+		FirmwareUpdateURL string `json:"firmware_update_url"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&cacheResp); err != nil {
+		t.Fatalf("decode /api/cache failed: %v", err)
+	}
+	if cacheResp.FirmwareUpdateURL != wantURL {
+		t.Fatalf("GET /api/cache firmware_update_url = %q, want %q", cacheResp.FirmwareUpdateURL, wantURL)
 	}
 }

@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### Added
+- 새 버전 발견 시 공유기 펌웨어 업데이트 페이지(`/ui/firmware`)로 바로 이동하는 버튼 추가
+
 ### Changed
 - `ci.yml`을 제거하고 `v*` 태그 릴리즈 시 `.github/workflows/release.yml`에서 바이너리·GitHub Release·`ghcr.io` 컨테이너 이미지를 일괄 빌드·배포하도록 통합
 

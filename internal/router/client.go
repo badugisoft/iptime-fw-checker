@@ -55,6 +55,11 @@ func NewClient(baseURL, username, password string) *Client {
 	}
 }
 
+// BaseURL returns the normalized base URL of the router.
+func (c *Client) BaseURL() string {
+	return c.baseURL
+}
+
 type rpcRequest struct {
 	Method string `json:"method"`
 	Params any    `json:"params,omitempty"`

@@ -94,6 +94,30 @@
     .badge.ok { background: rgba(34, 197, 94, 0.15); color: var(--ok); }
     .badge.warn { background: rgba(245, 158, 11, 0.15); color: var(--warn); }
     .badge.err { background: rgba(239, 68, 68, 0.15); color: var(--err); }
+    .update-status-row {
+      margin-top: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .update-link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .update-link-btn:hover {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: var(--accent);
+    }
     ul {
       margin: 8px 0 0;
       padding-left: 18px;
@@ -383,8 +407,16 @@
         </div>
       </div>
 
-      <div style="margin-top: 20px;">
+      <div class="update-status-row">
         <span id="updateBadge" class="badge">-</span>
+        <a
+          id="routerUpdateLink"
+          class="update-link-btn"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          style="display: none;"
+        >펌웨어 업데이트 페이지 열기 ↗</a>
       </div>
 
       <div id="metaInfo" class="meta"></div>
@@ -405,7 +437,11 @@
         const res = await fetch('/api/cache');
         const data = await res.json();
         if (data.cached) {
-          renderResult({ ...data.cached, from_cache: true });
+          renderResult({
+            ...data.cached,
+            firmware_update_url: data.firmware_update_url,
+            from_cache: true,
+          });
           document.getElementById('statusText').textContent = '마지막 캐시 결과를 표시하고 있습니다.';
         }
       } catch (e) {
@@ -456,12 +492,21 @@
       document.getElementById('latestVal').textContent = data.latest_version || '-';
 
       const badge = document.getElementById('updateBadge');
+      const updateLink = document.getElementById('routerUpdateLink');
       if (data.has_update) {
         badge.className = 'badge warn';
         badge.textContent = '새 버전 있음';
       } else {
         badge.className = 'badge ok';
         badge.textContent = '최신 버전 사용 중';
+      }
+
+      if (data.has_update && typeof data.firmware_update_url === 'string' && /^https?:\/\//i.test(data.firmware_update_url)) {
+        updateLink.href = data.firmware_update_url;
+        updateLink.style.display = 'inline-flex';
+      } else {
+        updateLink.removeAttribute('href');
+        updateLink.style.display = 'none';
       }
 
       renderVersionTabs(data);

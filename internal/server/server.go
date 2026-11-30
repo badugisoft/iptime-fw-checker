@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/badugisoft/iptime-fw-checker/internal/cache"
@@ -13,6 +14,10 @@ import (
 	"github.com/badugisoft/iptime-fw-checker/internal/scraper"
 	"github.com/badugisoft/iptime-fw-checker/web"
 )
+
+type routerURLProvider interface {
+	BaseURL() string
+}
 
 // Server serves the web UI and firmware check API endpoints.
 type Server struct {
@@ -24,15 +29,16 @@ type Server struct {
 }
 
 type checkResponse struct {
-	Model          string                   `json:"model"`
-	CurrentVersion string                   `json:"current_version"`
-	LatestVersion  string                   `json:"latest_version"`
-	HasUpdate      bool                     `json:"has_update"`
-	ReleaseNotes   []string                 `json:"release_notes"`
-	Releases       []scraper.VersionRelease `json:"releases,omitempty"`
-	SourceURL      string                   `json:"source_url"`
-	CheckedAt      string                   `json:"checked_at"`
-	FromCache      bool                     `json:"from_cache"`
+	Model             string                   `json:"model"`
+	CurrentVersion    string                   `json:"current_version"`
+	LatestVersion     string                   `json:"latest_version"`
+	HasUpdate         bool                     `json:"has_update"`
+	ReleaseNotes      []string                 `json:"release_notes"`
+	Releases          []scraper.VersionRelease `json:"releases,omitempty"`
+	SourceURL         string                   `json:"source_url"`
+	FirmwareUpdateURL string                   `json:"firmware_update_url,omitempty"`
+	CheckedAt         string                   `json:"checked_at"`
+	FromCache         bool                     `json:"from_cache"`
 }
 
 // New creates a configured HTTP handler for the application.
@@ -72,13 +78,29 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+func (s *Server) firmwareUpdateURL() string {
+	provider, ok := s.router.(routerURLProvider)
+	if !ok {
+		return ""
+	}
+	base := strings.TrimRight(strings.TrimSpace(provider.BaseURL()), "/")
+	if base == "" {
+		return ""
+	}
+	return base + "/ui/firmware"
+}
+
 func (s *Server) handleGetCache(w http.ResponseWriter, _ *http.Request) {
 	entry, err := s.cache.Load()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, fmt.Sprintf("캐시 조회 실패: %v", err))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"cached": entry})
+	payload := map[string]any{"cached": entry}
+	if url := s.firmwareUpdateURL(); url != "" {
+		payload["firmware_update_url"] = url
+	}
+	writeJSON(w, http.StatusOK, payload)
 }
 
 func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
@@ -108,15 +130,16 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 				notes = []string{}
 			}
 			writeJSON(w, http.StatusOK, checkResponse{
-				Model:          cached.Model,
-				CurrentVersion: info.CurrentVersion,
-				LatestVersion:  cached.LatestVersion,
-				HasUpdate:      hasUpdate,
-				ReleaseNotes:   notes,
-				Releases:       cached.Releases,
-				SourceURL:      cached.SourceURL,
-				CheckedAt:      cached.CheckedAt,
-				FromCache:      true,
+				Model:             cached.Model,
+				CurrentVersion:    info.CurrentVersion,
+				LatestVersion:     cached.LatestVersion,
+				HasUpdate:         hasUpdate,
+				ReleaseNotes:      notes,
+				Releases:          cached.Releases,
+				SourceURL:         cached.SourceURL,
+				FirmwareUpdateURL: s.firmwareUpdateURL(),
+				CheckedAt:         cached.CheckedAt,
+				FromCache:         true,
 			})
 			return
 		}
@@ -154,15 +177,16 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, checkResponse{
-		Model:          entry.Model,
-		CurrentVersion: entry.CurrentVersion,
-		LatestVersion:  entry.LatestVersion,
-		HasUpdate:      entry.HasUpdate,
-		ReleaseNotes:   entry.ReleaseNotes,
-		Releases:       entry.Releases,
-		SourceURL:      entry.SourceURL,
-		CheckedAt:      entry.CheckedAt,
-		FromCache:      false,
+		Model:             entry.Model,
+		CurrentVersion:    entry.CurrentVersion,
+		LatestVersion:     entry.LatestVersion,
+		HasUpdate:         entry.HasUpdate,
+		ReleaseNotes:      entry.ReleaseNotes,
+		Releases:          entry.Releases,
+		SourceURL:         entry.SourceURL,
+		FirmwareUpdateURL: s.firmwareUpdateURL(),
+		CheckedAt:         entry.CheckedAt,
+		FromCache:         false,
 	})
 }
 
