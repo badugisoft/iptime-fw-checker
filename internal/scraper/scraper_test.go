@@ -66,6 +66,55 @@ func TestScraperFetchReleaseNotesCumulative(t *testing.T) {
 	}
 }
 
+func TestScraperResolvesLatestVersionWhenEmpty(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/support/downloads":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`
+				<a href="/support/downloads/27927"><span class="mob-row-meta"><span>2026.11.17</span></span><span class="mob-row-title">[펌웨어] ipTIME 공유기 펌웨어 16.01.2</span></a>
+				<a href="/support/downloads/27833"><span class="mob-row-meta"><span>2026.11.11</span></span><span class="mob-row-title">[펌웨어] ipTIME 공유기 펌웨어 16.00.8</span></a>
+				<a href="/support/downloads/27618"><span class="mob-row-meta"><span>2026.10.14</span></span><span class="mob-row-title">[펌웨어] ipTIME 공유기 펌웨어 16.00.4</span></a>
+			`))
+		case "/support/downloads/27927":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`<div class="prose-md"><h1>펌웨어 16.01.2</h1><ul><li>무선 안정성 향상</li></ul></div></div>`))
+		case "/support/downloads/27833":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`<div class="prose-md"><h1>펌웨어 16.00.8</h1><ul><li>EasyMesh 연결 개선</li></ul></div></div>`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer ts.Close()
+
+	s := &Scraper{
+		baseURL:    ts.URL + "/support/downloads",
+		httpClient: ts.Client(),
+	}
+
+	// Update available case: latestVersion == ""
+	res, err := s.FetchReleaseNotes(context.Background(), "BE5100M", "16.00.4", "")
+	if err != nil {
+		t.Fatalf("FetchReleaseNotes(empty latest) error: %v", err)
+	}
+	if res.Version != "16.01.2" {
+		t.Fatalf("res.Version = %q, want 16.01.2", res.Version)
+	}
+	if len(res.Releases) != 2 {
+		t.Fatalf("len(res.Releases) = %d, want 2", len(res.Releases))
+	}
+
+	// Up-to-date case: currentVersion == 16.01.2, latestVersion == ""
+	resUpToDate, err := s.FetchReleaseNotes(context.Background(), "BE5100M", "16.01.2", "")
+	if err != nil {
+		t.Fatalf("FetchReleaseNotes(up-to-date) error: %v", err)
+	}
+	if resUpToDate.Version != "16.01.2" || len(resUpToDate.Releases) != 1 {
+		t.Fatalf("unexpected up-to-date result: %+v", resUpToDate)
+	}
+}
+
 func TestParseReleaseNoteItemsIndentation(t *testing.T) {
 	rawHTML := `<div class="prose-md">
 		<h1>펌웨어 16.00.6</h1>

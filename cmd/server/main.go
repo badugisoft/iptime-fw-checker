@@ -20,7 +20,31 @@ func main() {
 	cfg := config.Load(".env")
 
 	cacheStore := cache.NewStore(cfg.CachePath)
-	routerClient := router.NewClient(cfg.RouterURL, cfg.RouterUser, cfg.RouterPassword)
+
+	var routerClient router.Fetcher
+	if cfg.UseSNMP() {
+		snmpClient, err := router.NewSNMPClient(router.SNMPConfig{
+			Host:         cfg.RouterHost,
+			BaseURL:      cfg.RouterURL,
+			Port:         cfg.SNMPPort,
+			Version:      cfg.SNMPVersion,
+			Community:    cfg.SNMPCommunity,
+			User:         cfg.SNMPUser,
+			AuthProtocol: cfg.SNMPAuthProtocol,
+			AuthPassword: cfg.SNMPAuthPassword,
+			PrivProtocol: cfg.SNMPPrivProtocol,
+			PrivPassword: cfg.SNMPPrivPassword,
+		})
+		if err != nil {
+			log.Fatalf("SNMP 설정 오류: %v", err)
+		}
+		log.Printf("router mode: SNMP v%s (%s)", snmpClient.Version(), snmpClient.Target())
+		routerClient = snmpClient
+	} else {
+		log.Printf("router mode: HTTP admin RPC (%s)", cfg.RouterURL)
+		routerClient = router.NewClient(cfg.RouterURL, cfg.RouterUser, cfg.RouterPassword)
+	}
+
 	releaseScraper := scraper.NewScraper()
 
 	handler := server.New(cacheStore, routerClient, releaseScraper)

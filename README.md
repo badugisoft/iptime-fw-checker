@@ -21,18 +21,34 @@ ipTIME 공유기 관리자 화면에서는 **"새 펌웨어 있음"** 여부만 
 
 ## 주요 기능
 
-- **공유기 자동 조회:** 신형 ipTIME 관리자 UI(`/cgi/service.cgi` JSON-RPC)에 접속해 모델명·현재 버전·온라인 최신 버전을 조회
+- **공유기 자동 조회:** **SNMP(v2c/v3 읽기 전용, 권장)** 또는 신형 ipTIME 관리자 UI(`/cgi/service.cgi` JSON-RPC)에 접속해 모델명·현재 버전·최신 버전을 조회
 - **버전별 누적 릴리즈 노트:** ipTIME 공식 다운로드 게시판에서 현재 버전 초과 ~ 최신 버전 이하 구간의 모든 펌웨어 게시글을 수집하고, 원본 HTML의 다단 인덴테이션·문단 구조를 보존해 표시
 - **요약 모아보기 & 버전 탭:** `요약 모아보기` / `전체` / 개별 버전 탭 전환 지원, 주제별 통합 카드 및 누적 보안 패치(`CVE` / `KVE`) 건수 요약
 - **모델 · 칩셋 · 세대 필터링:** 릴리즈 노트의 `대상 제품` / `지원 제품` 및 칩셋·세대(`AC`, `BE`, `AX`)를 자동 추론해 현재 공유기와 무관한 모델/칩셋 항목은 흐리게 표시 (`[DNS 보안]` 등 메뉴/기능 태그는 예외 처리)
 - **보안 취약점 링크:** `CVE`(cve.org) 및 `KVE`(검색) 배지 링크 자동 생성
 - **로컬 JSON 캐싱:** 조회 결과를 `data/cache.json`에 저장해 동일 버전 재요청 시 크롤링 생략 (`강제 새로고침` 지원)
-- **단일 바이너리 & 컨테이너 배포:** `go:embed`로 웹 UI를 바이너리에 내장하며 외부 Go 의존성 없이 표준 라이브러리만으로 빌드 가능
+- **단일 바이너리 & 컨테이너 배포:** `go:embed`로 웹 UI를 바이너리에 내장하며 CGO 없이 단일 바이너리로 빌드 가능
 
 ## 지원 대상 및 주의사항
 
-- **지원 UI:** 신형 ipTIME Flutter Web UI (`/cgi/service.cgi` JSON-RPC) 기반 펌웨어
-- **네트워크 및 보안:** 로컬 홈 네트워크 전용 도구로 설계되었습니다. `.env` 파일에는 공유기 관리자 비밀번호가 포함되므로 외부에 노출하거나 Git에 커밋하지 마세요.
+- **조회 방식 (권장 → 대안):**
+  - **SNMP (권장):** 공유기 관리 화면에서 SNMP(v2c 또는 v3, **읽기 전용**)를 켜면 관리자 비밀번호 없이 모델명·현재 펌웨어 버전을 조회합니다. (`ROUTER_SNMP_COMMUNITY` 또는 `ROUTER_SNMP_USER` 설정 시 자동 선택)
+  - **관리자 로그인 (대안):** SNMP를 지원하지 않는 모델에서는 신형 ipTIME Flutter Web UI(`/cgi/service.cgi` JSON-RPC) 로그인 방식을 사용합니다.
+- **네트워크 및 보안:** 로컬 홈 네트워크 전용 도구로 설계되었습니다. `.env` 파일에는 SNMP 커뮤니티/계정이나 공유기 관리자 비밀번호가 포함될 수 있으므로 외부에 노출하거나 Git에 커밋하지 마세요.
+
+## 공유기 SNMP 설정 방법 (권장)
+
+관리자 비밀번호를 입력하지 않고 **읽기 전용**으로 모델명과 현재 펌웨어 버전만 안전하게 조회할 수 있습니다.
+
+1. ipTIME 공유기 관리자 페이지에 접속해 **SNMP 설정** 메뉴로 이동합니다. (보통 `고급 설정` → `특수기능` 또는 `시스템 관리` → `SNMP 설정`)
+2. **SNMP 실행**을 **켜짐**으로 변경하고, 포트번호는 기본 `161`을 유지합니다.
+3. **SNMP 버전**을 선택합니다.
+   - `V2C` (간편, 내부망 권장): **Community1 | 읽기전용**만 **사용함**으로 선택하고 이름(예: `fw-checker`)을 입력합니다.
+   - `V3` (보안 강화): 사용자 이름과 인증(`SHA` 등)·암호화(`AES` 등) 비밀번호를 설정합니다.
+4. **Community2 | 읽기쓰기**와 **SNMP Trap**은 **사용안함**으로 두는 것을 권장합니다.
+5. **적용**을 누른 뒤, `.env` 또는 실행 환경 변수에 `ROUTER_HOST`와 `ROUTER_SNMP_COMMUNITY`(v2c) 또는 `ROUTER_SNMP_USER` 등(v3)을 입력합니다.
+
+> SNMP를 지원하지 않는 구형/보급형 모델에서는 SNMP 변수를 비워 두고 `ROUTER_USER`, `ROUTER_PASSWORD`를 입력하면 기존 관리자 로그인 방식으로 자동 동작합니다.
 
 ## 빠른 시작
 
@@ -51,7 +67,11 @@ ipTIME 공유기 관리자 화면에서는 **"새 펌웨어 있음"** 여부만 
 
 3. 실행 (현재 디렉터리의 `.env`를 읽거나 환경 변수를 직접 지정, 로컬 실행 시 `CACHE_PATH` 지정 권장):
    ```bash
-   ROUTER_URL=http://192.168.0.1 ROUTER_USER=admin ROUTER_PASSWORD=your_password CACHE_PATH=./cache.json iptime-fw-checker
+   # SNMP v2c (권장 — ROUTER_HOST만 지정하면 ROUTER_URL은 http://<ROUTER_HOST>로 자동 생성)
+   ROUTER_HOST=192.168.0.1 ROUTER_SNMP_COMMUNITY=fw-checker CACHE_PATH=./cache.json iptime-fw-checker
+
+   # 또는 SNMP 미지원 모델용 관리자 로그인 (대안)
+   ROUTER_HOST=192.168.0.1 ROUTER_USER=admin ROUTER_PASSWORD=your_password CACHE_PATH=./cache.json iptime-fw-checker
    ```
 
 ### 소스에서 직접 실행 (Go 1.24+)
@@ -59,7 +79,8 @@ ipTIME 공유기 관리자 화면에서는 **"새 펌웨어 있음"** 여부만 
 1. 환경 변수 파일 준비:
    ```bash
    cp .env.example .env
-   # .env 파일에 공유기 주소(ROUTER_URL), 관리자 계정(ROUTER_USER, ROUTER_PASSWORD) 입력
+   # .env 파일에 공유기 IP(ROUTER_HOST)와 SNMP 설정(ROUTER_SNMP_COMMUNITY 또는 v3 계정) 입력
+   # (SNMP 미지원 모델은 ROUTER_USER, ROUTER_PASSWORD 입력)
    ```
 
 2. 실행:
@@ -91,9 +112,18 @@ docker compose up --build
 
 | 변수 | 기본값 | 설명 |
 | :--- | :--- | :--- |
-| `ROUTER_URL` | `http://192.168.0.1` | 로컬 ipTIME 공유기 관리자 주소 |
-| `ROUTER_USER` | `admin` | 공유기 관리자 아이디 |
-| `ROUTER_PASSWORD` | _(빈 문자열)_ | 공유기 관리자 비밀번호 |
+| `ROUTER_HOST` | _(빈 문자열)_ | 공유기 IP 또는 호스트명 (SNMP 대상 호스트로 우선 사용; `ROUTER_URL` 미지정 시 `http://<ROUTER_HOST>` 자동 생성) |
+| `ROUTER_URL` | `http://192.168.0.1` | 공유기 웹 관리자 URL (`ROUTER_HOST`만 설정하면 자동 생성되며, HTTPS·비표준 포트 사용 시 별도 지정) |
+| `ROUTER_SNMP_COMMUNITY` | _(빈 문자열)_ | **[권장]** SNMP v2c 읽기 전용 커뮤니티 이름 (설정 시 SNMP 모드 활성화) |
+| `ROUTER_SNMP_PORT` | `161` | SNMP UDP 포트 |
+| `ROUTER_SNMP_VERSION` | _(자동)_ | SNMP 버전 (`2c` 또는 `3`; 미지정 시 `ROUTER_SNMP_USER` 유무로 자동 판별) |
+| `ROUTER_SNMP_USER` | _(빈 문자열)_ | **[권장/보안]** SNMP v3 사용자 이름 (설정 시 SNMP v3 모드 활성화) |
+| `ROUTER_SNMP_AUTH_PROTOCOL` | _(자동/`sha`)_ | SNMP v3 인증 프로토콜 (`noauth`, `md5`, `sha`, `sha224`, `sha256`, `sha384`, `sha512`) |
+| `ROUTER_SNMP_AUTH_PASSWORD` | _(빈 문자열)_ | SNMP v3 인증 비밀번호 |
+| `ROUTER_SNMP_PRIV_PROTOCOL` | _(자동/`aes`)_ | SNMP v3 암호화 프로토콜 (`nopriv`, `des`, `aes`, `aes192`, `aes256`) |
+| `ROUTER_SNMP_PRIV_PASSWORD` | _(빈 문자열)_ | SNMP v3 암호화 비밀번호 |
+| `ROUTER_USER` | `admin` | **[대안]** SNMP 미지원 모델용 공유기 관리자 아이디 |
+| `ROUTER_PASSWORD` | _(빈 문자열)_ | **[대안]** SNMP 미지원 모델용 공유기 관리자 비밀번호 |
 | `CACHE_PATH` | `/app/data/cache.json` | 로컬 JSON 캐시 파일 경로 (로컬 실행 시 `./data/cache.json` 권장) |
 | `PORT` | `8765` | HTTP 서버 수신 포트 |
 

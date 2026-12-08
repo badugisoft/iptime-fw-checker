@@ -116,13 +116,10 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	latest := info.LatestVersion
-	if latest == "" {
-		latest = info.CurrentVersion
-	}
-	hasUpdate := IsNewerVersion(latest, info.CurrentVersion)
+	latest := strings.TrimSpace(info.LatestVersion)
+	hasUpdate := latest != "" && IsNewerVersion(latest, info.CurrentVersion)
 
-	if !force {
+	if !force && latest != "" {
 		cached, err := s.cache.GetIfMatching(info.Model, info.CurrentVersion, latest)
 		if err == nil && cached != nil {
 			notes := cached.ReleaseNotes
@@ -153,6 +150,14 @@ func (s *Server) handleCheck(w http.ResponseWriter, r *http.Request) {
 		}
 		writeError(w, http.StatusBadGateway, fmt.Sprintf("릴리즈 노트 수집 실패: %v", err))
 		return
+	}
+
+	if latest == "" {
+		latest = strings.TrimSpace(release.Version)
+		if latest == "" {
+			latest = info.CurrentVersion
+		}
+		hasUpdate = IsNewerVersion(latest, info.CurrentVersion)
 	}
 
 	notes := release.Notes

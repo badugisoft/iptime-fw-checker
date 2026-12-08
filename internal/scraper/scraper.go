@@ -92,9 +92,9 @@ func (s *Scraper) FetchReleaseNotes(ctx context.Context, model, currentVersion, 
 		return ReleaseNotes{}, fmt.Errorf("공식 다운로드 목록 조회 실패: %w", err)
 	}
 
-	targets := selectTargetArticles(searchHTML, currentVersion, latestVersion)
+	targets, resolvedLatest := selectTargetArticles(searchHTML, currentVersion, latestVersion)
 	if len(targets) == 0 {
-		return ReleaseNotes{}, fmt.Errorf("모델(%s) 버전(%s)에 해당하는 펌웨어 게시글을 찾지 못했습니다", model, latestVersion)
+		return ReleaseNotes{}, fmt.Errorf("모델(%s) 버전(%s)에 해당하는 펌웨어 게시글을 찾지 못했습니다", model, resolvedLatest)
 	}
 
 	releases := make([]VersionRelease, 0, len(targets))
@@ -122,9 +122,13 @@ func (s *Scraper) FetchReleaseNotes(ctx context.Context, model, currentVersion, 
 		}
 	}
 
+	if resolvedLatest == "" {
+		resolvedLatest = currentVersion
+	}
+
 	return ReleaseNotes{
 		Model:     model,
-		Version:   latestVersion,
+		Version:   resolvedLatest,
 		Notes:     flatNotes,
 		Releases:  releases,
 		SourceURL: releases[0].SourceURL,
@@ -155,7 +159,7 @@ func (s *Scraper) fetchHTML(ctx context.Context, targetURL string) (string, erro
 	return string(body), nil
 }
 
-func selectTargetArticles(searchHTML, currentVersion, latestVersion string) []firmwareArticle {
+func selectTargetArticles(searchHTML, currentVersion, latestVersion string) ([]firmwareArticle, string) {
 	matches := articleEntryRe.FindAllStringSubmatch(searchHTML, -1)
 	articles := make([]firmwareArticle, 0, len(matches))
 	for _, m := range matches {
@@ -185,32 +189,44 @@ func selectTargetArticles(searchHTML, currentVersion, latestVersion string) []fi
 	}
 
 	if len(articles) == 0 {
-		return nil
+		return nil, latestVersion
+	}
+
+	resolvedLatest := strings.TrimSpace(latestVersion)
+	if resolvedLatest == "" {
+		for _, a := range articles {
+			if a.version == "" {
+				continue
+			}
+			if resolvedLatest == "" || compareVersions(a.version, resolvedLatest) > 0 {
+				resolvedLatest = a.version
+			}
+		}
 	}
 
 	// If an update is available (latest > current), collect all versions in (current, latest].
-	if currentVersion != "" && compareVersions(latestVersion, currentVersion) > 0 {
+	if currentVersion != "" && resolvedLatest != "" && compareVersions(resolvedLatest, currentVersion) > 0 {
 		var cumulative []firmwareArticle
 		for _, a := range articles {
 			if a.version == "" {
 				continue
 			}
-			if compareVersions(a.version, currentVersion) > 0 && compareVersions(a.version, latestVersion) <= 0 {
+			if compareVersions(a.version, currentVersion) > 0 && compareVersions(a.version, resolvedLatest) <= 0 {
 				cumulative = append(cumulative, a)
 			}
 		}
 		if len(cumulative) > 0 {
-			return cumulative
+			return cumulative, resolvedLatest
 		}
 	}
 
-	// Fallback / up-to-date: return the exact latestVersion match, or the first firmware article.
+	// Fallback / up-to-date: return the exact resolvedLatest match, or the first firmware article.
 	for _, a := range articles {
-		if latestVersion != "" && a.version == latestVersion {
-			return []firmwareArticle{a}
+		if resolvedLatest != "" && a.version == resolvedLatest {
+			return []firmwareArticle{a}, resolvedLatest
 		}
 	}
-	return []firmwareArticle{articles[0]}
+	return []firmwareArticle{articles[0]}, resolvedLatest
 }
 
 func parseReleaseNoteItems(articleHTML, version string) []NoteItem {

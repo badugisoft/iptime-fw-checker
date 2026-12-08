@@ -207,3 +207,42 @@ func TestFirmwareUpdateURL(t *testing.T) {
 		t.Fatalf("GET /api/cache firmware_update_url = %q, want %q", cacheResp.FirmwareUpdateURL, wantURL)
 	}
 }
+
+func TestCheckFirmwareSNMPEmptyLatestVersion(t *testing.T) {
+	store := cache.NewStore(filepath.Join(t.TempDir(), "cache.json"))
+	r := mockRouter{
+		baseURL: "http://192.168.33.1",
+		info: router.FirmwareInfo{
+			Model:          "BE5100M",
+			CurrentVersion: "16.00.4",
+			LatestVersion:  "",
+		},
+	}
+	sc := mockScraper{
+		notes: scraper.ReleaseNotes{
+			Model:     "BE5100M",
+			Version:   "16.01.2",
+			Notes:     []string{"[16.01.2] 무선 안정성 향상"},
+			SourceURL: "https://iptime.com/support/downloads/27927",
+		},
+	}
+	h := New(store, r, sc)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/check", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/check status = %d, want 200", rec.Code)
+	}
+
+	var resp checkResponse
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp.LatestVersion != "16.01.2" || !resp.HasUpdate {
+		t.Fatalf("unexpected SNMP check response: %+v", resp)
+	}
+	if resp.FirmwareUpdateURL != "http://192.168.33.1/ui/firmware" {
+		t.Fatalf("FirmwareUpdateURL = %q, want http://192.168.33.1/ui/firmware", resp.FirmwareUpdateURL)
+	}
+}

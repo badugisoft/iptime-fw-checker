@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+### Added
+- SNMP(v2c / v3 읽기 전용) 기반 공유기 모델명·현재 펌웨어 버전 조회 기능 추가 (권장 방식; 관리자 로그인 방식은 미지원 모델용 대안으로 유지)
+- `ROUTER_HOST` 환경 변수 추가 (SNMP 대상 호스트 우선 사용 및 `ROUTER_URL` 미지정 시 `http://<ROUTER_HOST>` 자동 생성)
+- SNMP 모드에서 공식 다운로드 게시판 게시글로부터 최신 펌웨어 버전을 자동 판별하도록 스크래퍼·서버 보완
+- `README.md`, `site/index.html`, `docs/IMPLEMENTATION.md`, `.env.example`에 공유기 SNMP 설정 가이드 및 환경 변수 문서화
+
 ## [v0.2.0] - 2026-11-30
 
 ### Added

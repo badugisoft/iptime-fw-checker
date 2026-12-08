@@ -3,11 +3,12 @@
 ## 1. 목표 및 요구사항
 
 - **단일 페이지 웹사이트(SPA):** 별도 프론트엔드 빌드 파이프라인 없이 Go `embed`와 `net/http`로 정적 HTML/CSS/JS를 직접 서빙
-- **무의존성 Go 백엔드:** 외부 서드파티 Go 패키지 없이 표준 라이브러리만으로 빌드 가능
+- **경량 Go 백엔드:** CGO 없는 순수 Go(`net/http`, `github.com/gosnmp/gosnmp`) 기반으로 단일 바이너리 빌드 가능
 - **컨테이너 배포:** 멀티스테이지 `Dockerfile` + `docker-compose.yml`로 로컬 PC 또는 홈서버/NAS에서 경량 실행 가능
 - **On-demand 확인:** 주기적 백그라운드 실행이나 외부 알림 없이 사용자가 웹 화면에서 확인 버튼을 클릭할 때만 동작
 - **공유기 정보 자동 조회:**
-  - 공유기 내부 관리자 UI에서 **모델명**, **현재 펌웨어 버전**, **온라인 최신 버전**을 자동으로 조회
+  - **SNMP (v2c / v3 읽기 전용, 권장):** 관리자 비밀번호 없이 공유기 모델명과 현재 펌웨어 버전을 조회 (최신 버전은 공식 다운로드 게시판에서 자동 판별)
+  - **관리자 UI RPC (대안):** SNMP 미지원 모델에서는 공유기 내부 관리자 UI에서 **모델명**, **현재 펌웨어 버전**, **온라인 최신 버전**을 조회
 - **버전 비교 및 캐싱:**
   - `server.IsNewerVersion`으로 현재 버전과 최신 버전을 비교
   - 동일한 `model + current_version + latest_version`을 다시 조회할 경우 공식 사이트 재크롤링 없이 로컬 캐시(`data/cache.json`)에서 결과 반환
@@ -23,7 +24,7 @@
    │  POST /api/check       -> 펌웨어 확인 트리거 (?force=true 지원)
    ▼
 [Go HTTP Server (net/http)]
-   ├─ 1. router.Client      -> 공유기 로그인 및 모델명·현재/최신 버전 조회 (/cgi/service.cgi)
+   ├─ 1. router.Fetcher     -> router.SNMPClient (SNMP v2c/v3, 권장) 또는 router.Client (/cgi/service.cgi, 대안)
    ├─ 2. cache.Store        -> data/cache.json 확인 (동일 모델·버전 쌍 캐시 히트 시 반환)
    └─ 3. scraper.Scraper    -> ipTIME 공식 사이트(/support/downloads)에서 누적 릴리즈 노트 파싱
 ```
@@ -32,8 +33,15 @@
 
 ## 3. 모듈별 상세 구현
 
-### 3.1 `internal/router/client.go` (공유기 통신)
+### 3.1 `internal/router/` (공유기 통신)
 
+#### A. `snmp.go` (`SNMPClient`, 권장)
+- `ROUTER_SNMP_COMMUNITY` 또는 `ROUTER_SNMP_USER`가 설정되면 자동 활성화됩니다.
+- 대상 호스트는 `ROUTER_HOST`를 우선 사용하며, 미지정 시 `ROUTER_URL`의 호스트를 추출합니다. (`ROUTER_URL`이 비어 있으면 `http://<ROUTER_HOST>`를 자동 생성)
+- ipTIME 엔터프라이즈 OID(`.1.3.6.1.4.1.12874.1.1.2.0` 모델명, `.1.3.6.1.4.1.12874.1.1.3.0` 펌웨어 버전)를 `SNMP GET`으로 조회해 `ipTIME ` 접두사 제거 및 버전 정규화(`normalizeIPTimeVersion`)를 수행합니다.
+- SNMPv2c(커뮤니티 문자열) 및 SNMPv3(USM `auth`/`priv`)을 모두 지원하며, `LatestVersion`은 빈 문자열로 반환해 스크래퍼가 공식 게시판에서 최신 버전을 판별하도록 합니다.
+
+#### B. `client.go` (`Client`, 대안)
 신형 ipTIME Flutter Web UI(`/ui/`) 기반 펌웨어의 API 흐름을 구현합니다.
 
 1. **모델명 조회**
@@ -53,7 +61,7 @@
 - **검색 URL:** `https://iptime.com/support/downloads?keyword=<model>`
 - **수집 전략:**
   1. 검색 결과의 `<a href="/support/downloads/<id>">` 항목에서 `[펌웨어]` 제목, 버전, 등록일 추출
-  2. 업데이트가 있는 경우 `currentVersion < version <= latestVersion` 범위의 모든 게시글을 최신순으로 선택 (최신 상태면 `latestVersion` 1건 선택)
+  2. 업데이트가 있는 경우 `currentVersion < version <= latestVersion` 범위의 모든 게시글을 최신순으로 선택 (최신 상태면 `latestVersion` 1건 선택; SNMP 모드처럼 `latestVersion`이 비어 있으면 게시글 중 최고 버전을 최신 버전으로 자동 판별)
   3. 각 게시글의 `<div class="prose-md">` 내부 HTML을 토큰 단위로 파싱(`parseReleaseNoteItems`)하여 `NoteItem`(`kind`: `heading`/`paragraph`/`bullet`, `level`: 중첩 깊이, `text`)과 하위 호환 `Notes []string` 생성
 
 ### 3.3 `internal/cache/cache.go` (로컬 캐시)
@@ -81,6 +89,7 @@
 
 ## 5. 구현 현황 및 향후 확장
 
+- [x] SNMP (v2c / v3 읽기 전용) 공유기 모델·버전 조회 및 공식 게시판 최신 버전 자동 판별 구현
 - [x] 신형 ipTIME 공유기 관리자 UI(`/cgi/service.cgi`) 로그인·버전확인·온라인체크 구현
 - [x] `https://iptime.com/support/downloads` 검색 및 누적 릴리즈 노트·인덴테이션 파싱 구현
 - [x] `요약 모아보기` / 버전별 탭 / 칩셋·세대 필터링 / CVE·KVE 링크 UI 구현
