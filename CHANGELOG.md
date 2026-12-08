@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [v0.3.0] - 2026-12-08
+
 ### Added
 - SNMP(v2c / v3 읽기 전용) 기반 공유기 모델명·현재 펌웨어 버전 조회 기능 추가 (권장 방식; 관리자 로그인 방식은 미지원 모델용 대안으로 유지)
 - `ROUTER_HOST` 환경 변수 추가 (SNMP 대상 호스트 우선 사용 및 `ROUTER_URL` 미지정 시 `http://<ROUTER_HOST>` 자동 생성)
@@ -32,6 +34,7 @@
 - `.github/workflows/ci.yml`에서 `ghcr.io/badugisoft/iptime-fw-checker` 멀티아키텍처(`linux/amd64`, `linux/arm64`) 컨테이너 이미지 자동 빌드·푸시 지원
 - 프로젝트 전용 에이전트 스킬 추가 (`.agents/skills/commit-and-push`, `.agents/skills/release`)
 
-[Unreleased]: https://github.com/badugisoft/iptime-fw-checker/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/badugisoft/iptime-fw-checker/compare/v0.3.0...HEAD
+[v0.3.0]: https://github.com/badugisoft/iptime-fw-checker/compare/v0.2.0...v0.3.0
 [v0.2.0]: https://github.com/badugisoft/iptime-fw-checker/compare/v0.1.0...v0.2.0
 [v0.1.0]: https://github.com/badugisoft/iptime-fw-checker/compare/2179b2b...v0.1.0
